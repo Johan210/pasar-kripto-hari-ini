@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pasar Kripto Hari Ini — Ringkasan Pasar &amp; Sorotan Solana</title>
+<meta name="description" content="Ringkasan pasar kripto hari ini dalam Bahasa Indonesia: market cap, dominasi Bitcoin, top gainers & losers, koin trending, dan sorotan pool Solana. Data oleh CoinGecko.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap">
+    <div>
+      <h1>Pasar Kripto Hari Ini</h1>
+      <p class="tagline">Kripto hari ini lagi apa? Ringkasan pasar + sorotan Solana, dalam Bahasa Indonesia.</p>
+    </div>
+    <div class="top-actions">
+      <span id="updatedAt" class="updated">Memuat data…</span>
+      <button id="refreshBtn" type="button">Muat Ulang</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="globalError" class="notice error hidden"></div>
+
+  <!-- (a) Pasar hari ini -->
+  <section id="pasar" aria-label="Pasar hari ini">
+    <h2>Pasar Hari Ini</h2>
+    <div class="stats">
+      <div class="stat-card">
+        <span class="stat-label">Total Market Cap</span>
+        <strong id="statMcap" class="stat-value">—</strong>
+        <span id="statMcapChange" class="stat-sub">—</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Dominasi Bitcoin</span>
+        <strong id="statBtcDom" class="stat-value">—</strong>
+        <span class="stat-sub">dari total market cap</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Aset Kripto Aktif</span>
+        <strong id="statActive" class="stat-value">—</strong>
+        <span id="statMarkets" class="stat-sub">—</span>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <h3>Naik Paling Kencang (24 jam)</h3>
+        <p class="hint">Dari 250 koin teratas berdasarkan market cap.</p>
+        <ol id="gainers" class="coin-list"><li class="loading">Memuat…</li></ol>
+      </div>
+      <div class="panel">
+        <h3>Turun Paling Dalam (24 jam)</h3>
+        <p class="hint">Dari 250 koin teratas berdasarkan market cap.</p>
+        <ol id="losers" class="coin-list"><li class="loading">Memuat…</li></ol>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>Koin Lagi Trending</h3>
+      <p class="hint">Koin yang paling banyak dicari di CoinGecko hari ini. Klik untuk lihat detail.</p>
+      <ol id="trending" class="coin-list trending"><li class="loading">Memuat…</li></ol>
+    </div>
+
+    <div class="panel">
+      <h3>Top 10 Berdasarkan Market Cap</h3>
+      <p class="hint">Klik baris untuk lihat detail token.</p>
+      <div class="table-wrap">
+        <table class="mcap-table">
+          <thead>
+            <tr><th>#</th><th>Koin</th><th>Harga</th><th>24 jam</th><th>Market Cap</th><th>Volume 24 jam</th></tr>
+          </thead>
+          <tbody id="top10"><tr><td colspan="6" class="loading">Memuat…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- (b) Solana hari ini -->
+  <section id="solana" aria-label="Solana hari ini">
+    <h2>Solana Hari Ini</h2>
+    <p class="section-intro">Data onchain dari CoinGecko — pool di Raydium, Orca, Jupiter, Meteora, Pump.fun, dan lainnya. Tidak butuh dompet Solana untuk melihatnya.</p>
+
+    <div class="panel">
+      <h3>Pool Solana Lagi Trending</h3>
+      <p class="hint">Pool yang paling banyak diperhatikan saat ini. Klik untuk lihat detail token.</p>
+      <div id="solTrending" class="pool-list"><p class="loading">Memuat…</p></div>
+    </div>
+
+    <div class="panel">
+      <h3>Pool Terbesar Berdasarkan Volume 24 Jam</h3>
+      <p class="hint">Diurutkan dari volume perdagangan 24 jam tertinggi (data GeckoTerminal).</p>
+      <div id="solBiggest" class="pool-list"><p class="loading">Memuat…</p></div>
+    </div>
+
+    <div class="panel">
+      <h3>Token Baru di Solana</h3>
+      <p class="hint">Pool Solana yang paling baru dibuat. Hati-hati: token baru sangat fluktuatif.</p>
+      <div id="solNew" class="pool-list"><p class="loading">Memuat…</p></div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <p>Data oleh <a href="https://www.coingecko.com" target="_blank" rel="noopener">CoinGecko</a> &amp; GeckoTerminal. Harga dapat berubah sewaktu-waktu.</p>
+    <p>Dibuat untuk hackathon Long Tail — CoinGecko × Superteam Earn (track Analytics, Data &amp; Media). Bukan saran investasi.</p>
+  </footer>
+</main>
+
+<!-- (c) Detail token -->
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal-card">
+    <button id="modalClose" class="modal-close" type="button" aria-label="Tutup">×</button>
+    <div id="modalBody"><p class="loading">Memuat detail…</p></div>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
