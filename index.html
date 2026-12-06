@@ -65,14 +65,25 @@
     </div>
 
     <div class="panel">
+      <h3>Cari Token</h3>
+      <p class="hint">Cari koin berdasarkan nama atau simbol (mis. bitcoin, BTC, solana). Hasil dari 250 koin teratas muncul instan; kalau tidak ketemu, dicari ke CoinGecko. Klik hasil untuk lihat detail.</p>
+      <div class="search-box">
+        <input id="searchInput" type="search" placeholder="Cari token… (mis. bitcoin, BTC)" autocomplete="off" aria-label="Cari token">
+        <button id="searchClear" type="button" class="search-clear hidden" aria-label="Bersihkan pencarian">×</button>
+      </div>
+      <div id="searchStatus" class="search-status" aria-live="polite"></div>
+      <ol id="searchResults" class="coin-list"></ol>
+    </div>
+
+    <div class="panel">
       <h3>Top 10 Berdasarkan Market Cap</h3>
       <p class="hint">Klik baris untuk lihat detail token.</p>
       <div class="table-wrap">
         <table class="mcap-table">
           <thead>
-            <tr><th>#</th><th>Koin</th><th>Harga</th><th>24 jam</th><th>Market Cap</th><th>Volume 24 jam</th></tr>
+            <tr><th>#</th><th>Koin</th><th>Harga</th><th>24 jam</th><th>Grafik 7 hari</th><th>Market Cap</th><th>Volume 24 jam</th></tr>
           </thead>
-          <tbody id="top10"><tr><td colspan="6" class="loading">Memuat…</td></tr></tbody>
+          <tbody id="top10"><tr><td colspan="7" class="loading">Memuat…</td></tr></tbody>
         </table>
       </div>
     </div>

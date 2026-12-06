@@ -126,12 +126,17 @@ async function loadGlobal() {
   }
 }
 
+/* Cache 250 koin teratas dari /coins/markets — dipakai pencarian token
+ * tanpa panggilan API tambahan. */
+let marketsCache = [];
+
 async function loadMarkets() {
   try {
     const arr = await fetchJSON(
-      CG_BASE() + "/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=1&price_change_percentage=24h",
+      CG_BASE() + "/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=1&price_change_percentage=24h&sparkline=true",
       CG_HEADERS()
     );
+    marketsCache = arr;
     const withChange = arr.filter((c) => typeof c.price_change_percentage_24h === "number");
     const gainers = [...withChange].sort((a, b) => b.price_change_percentage_24h - a.price_change_percentage_24h).slice(0, 5);
     const losers = [...withChange].sort((a, b) => a.price_change_percentage_24h - b.price_change_percentage_24h).slice(0, 5);
@@ -141,7 +146,7 @@ async function loadMarkets() {
   } catch (e) {
     $("#gainers").innerHTML = `<li class="loading">${esc(rateLimitMessage(e))}</li>`;
     $("#losers").innerHTML = `<li class="loading">${esc(rateLimitMessage(e))}</li>`;
-    $("#top10").innerHTML = `<tr><td colspan="6" class="loading">${esc(rateLimitMessage(e))}</td></tr>`;
+    $("#top10").innerHTML = `<tr><td colspan="7" class="loading">${esc(rateLimitMessage(e))}</td></tr>`;
   }
 }
 
@@ -154,6 +159,22 @@ function renderCoinList(el, coins) {
     </li>`).join("");
 }
 
+/* ---------- sparkline 7 hari (SVG inline, tanpa library) ---------- */
+function sparklineSVG(prices, change24h) {
+  if (!prices || prices.length < 2) return `<span class="spark-empty">—</span>`;
+  const vals = prices.filter((v) => typeof v === "number" && isFinite(v));
+  if (vals.length < 2) return `<span class="spark-empty">—</span>`;
+  const W = 90, H = 28, PAD = 2;
+  let min = Math.min(...vals), max = Math.max(...vals);
+  if (min === max) { min -= 1; max += 1; }
+  const X = (i) => (PAD + (i * (W - PAD * 2)) / (vals.length - 1)).toFixed(1);
+  const Y = (v) => (H - PAD - ((v - min) / (max - min)) * (H - PAD * 2)).toFixed(1);
+  const points = vals.map((v, i) => X(i) + "," + Y(v)).join(" ");
+  const up = typeof change24h === "number" ? change24h >= 0 : vals[vals.length - 1] >= vals[0];
+  const color = up ? "#3fb950" : "#f85149";
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Grafik harga 7 hari"><polyline points="${points}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+}
+
 function renderTop10(coins) {
   $("#top10").innerHTML = coins.map((c) => `
     <tr data-coin="${esc(c.id)}">
@@ -161,6 +182,7 @@ function renderTop10(coins) {
       <td><img src="${esc(c.image)}" alt="" loading="lazy">${esc(c.name)} <small style="color:var(--muted)">${esc(c.symbol.toUpperCase())}</small></td>
       <td>${fmtUSD(c.current_price)}</td>
       <td>${fmtPct(c.price_change_percentage_24h)}</td>
+      <td class="spark-cell">${sparklineSVG(c.sparkline_in_7d && c.sparkline_in_7d.price, c.price_change_percentage_24h)}</td>
       <td>${fmtUSDCompact(c.market_cap)}</td>
       <td>${fmtUSDCompact(c.total_volume)}</td>
     </tr>`).join("");
@@ -185,6 +207,98 @@ async function loadTrending() {
     $("#trending").innerHTML = `<li class="loading">${esc(rateLimitMessage(e))}</li>`;
   }
 }
+
+/* ---------- pencarian token ---------- */
+/* Urutan hemat kuota: (1) saring 250 koin teratas yang sudah dimuat — tanpa
+ * panggilan API; (2) baru kalau tidak ketemu, satu panggilan ke /search
+ * (endpoint publik, tanpa kunci), hasil per kata kunci di-cache. Klik hasil
+ * membuka modal detail yang sama (harga, 24 jam, market cap, volume,
+ * grafik 7 hari). */
+const searchCache = new Map();
+let searchSeq = 0;
+let searchTimer = null;
+
+function renderSearchRows(el, coins) {
+  el.innerHTML = coins.map((c) => `
+    <li data-coin="${esc(c.id)}">
+      <img src="${esc(c.image || c.thumb || "")}" alt="" loading="lazy">
+      <span class="coin-name"><b>${esc(c.name)}</b><small>${esc((c.symbol || "").toUpperCase())} · Rank #${c.market_cap_rank ?? "—"}</small></span>
+      <span class="coin-price"><b>${c.current_price !== undefined ? fmtUSD(c.current_price) : "—"}</b>${c.price_change_percentage_24h !== undefined ? fmtPct(c.price_change_percentage_24h) : ""}</span>
+    </li>`).join("");
+}
+
+async function runSearch(query, seq) {
+  const statusEl = $("#searchStatus");
+  const resultsEl = $("#searchResults");
+  if (searchCache.has(query)) {
+    const cached = searchCache.get(query);
+    if (seq !== searchSeq) return;
+    if (cached.length) {
+      renderSearchRows(resultsEl, cached);
+      statusEl.textContent = cached.length + " hasil pencarian CoinGecko — klik untuk detail.";
+    } else {
+      resultsEl.innerHTML = "";
+      statusEl.textContent = "Tidak ditemukan. Coba nama atau simbol lain.";
+    }
+    return;
+  }
+  statusEl.textContent = "Mencari di CoinGecko…";
+  try {
+    const j = await fetchJSON(CG_BASE() + "/search?query=" + encodeURIComponent(query), CG_HEADERS());
+    if (seq !== searchSeq) return; // hasil basi — user sudah mengetik lain
+    const coins = (j.coins || []).slice(0, 8);
+    searchCache.set(query, coins);
+    if (coins.length) {
+      renderSearchRows(resultsEl, coins);
+      statusEl.textContent = coins.length + " hasil pencarian CoinGecko — klik untuk detail.";
+    } else {
+      resultsEl.innerHTML = "";
+      statusEl.textContent = "Tidak ditemukan. Coba nama atau simbol lain.";
+    }
+  } catch (e) {
+    if (seq !== searchSeq) return;
+    resultsEl.innerHTML = "";
+    statusEl.textContent = rateLimitMessage(e);
+  }
+}
+
+function onSearchInput() {
+  const input = $("#searchInput");
+  const q = input.value.trim().toLowerCase();
+  const clearBtn = $("#searchClear");
+  clearBtn.classList.toggle("hidden", !input.value);
+  clearTimeout(searchTimer);
+  const seq = ++searchSeq;
+  const resultsEl = $("#searchResults");
+  const statusEl = $("#searchStatus");
+  if (q.length < 2) {
+    resultsEl.innerHTML = "";
+    statusEl.textContent = q.length === 1 ? "Ketik minimal 2 huruf." : "";
+    return;
+  }
+  // 1) Saring cache lokal dulu — instan, tanpa panggilan API.
+  const local = marketsCache.filter((c) =>
+    c.name.toLowerCase().includes(q) || c.symbol.toLowerCase().includes(q)
+  ).slice(0, 8);
+  if (local.length) {
+    renderSearchRows(resultsEl, local);
+    statusEl.textContent = local.length + " hasil dari 250 koin teratas — klik untuk detail.";
+    return;
+  }
+  // Cache pasar belum dimuat (mis. /coins/markets gagal): jangan tebak,
+  // langsung cari ke CoinGecko. Kalau cache ada tapi kosong hasil, sama.
+  resultsEl.innerHTML = "";
+  searchTimer = setTimeout(() => runSearch(q, seq), 400);
+}
+
+$("#searchInput").addEventListener("input", onSearchInput);
+$("#searchClear").addEventListener("click", () => {
+  $("#searchInput").value = "";
+  $("#searchResults").innerHTML = "";
+  $("#searchStatus").textContent = "";
+  $("#searchClear").classList.add("hidden");
+  $("#searchInput").focus();
+});
 
 /* ---------- (b) Solana hari ini ---------- */
 function dexMaps(included = []) {

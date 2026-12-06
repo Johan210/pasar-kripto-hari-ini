@@ -4,7 +4,7 @@ Aplikasi web berbahasa Indonesia yang menjawab: **kripto hari ini lagi apa?**
 
 Satu halaman live dengan tiga bagian:
 
-1. **Pasar Hari Ini** — total market cap, dominasi Bitcoin, top gainers & losers 24 jam, koin trending, dan top 10 berdasarkan market cap.
+1. **Pasar Hari Ini** — total market cap, dominasi Bitcoin, top gainers & losers 24 jam, koin trending, dan top 10 berdasarkan market cap (dengan grafik mini 7 hari di tiap baris). Ada juga **pencarian token**: cari koin berdasarkan nama atau simbol, klik hasil untuk melihat detail.
 2. **Solana Hari Ini** — pool Solana lagi trending, pool terbesar berdasarkan volume 24 jam, dan token baru di Solana (data onchain).
 3. **Detail Token** — klik koin/pool mana pun untuk melihat harga, perubahan 24 jam, market cap, volume, dan grafik harga.
 
@@ -30,7 +30,8 @@ gagal, bagiannya menampilkan pesan error yang jujur, bukan angka palsu.
 | Bagian aplikasi | Endpoint | Keterangan |
 |---|---|---|
 | Total market cap, dominasi BTC, aset aktif | `GET /api/v3/global` | Publik, tanpa kunci |
-| Top 10 market cap + gainers/losers 24 jam | `GET /api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&price_change_percentage=24h` | Publik, tanpa kunci. Gainers/losers dihitung di sisi klien dari 250 koin teratas |
+| Top 10 market cap + gainers/losers 24 jam | `GET /api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&price_change_percentage=24h&sparkline=true` | Publik, tanpa kunci. Gainers/losers dihitung di sisi klien dari 250 koin teratas. Parameter `sparkline=true` mengembalikan harga 7 hari per koin — dipakai untuk grafik mini di tabel top 10 (digambar sebagai SVG inline, tanpa library) |
+| Pencarian token | — (tanpa panggilan tambahan) lalu `GET /api/v3/search?query={kata}` bila perlu | Pencarian pertama menyaring 250 koin yang sudah dimuat (instan, tanpa API). Hanya kalau tidak ketemu, aplikasi memanggil `/search` sekali per kata kunci (hasil di-cache, debounce 400 ms). Klik hasil membuka detail koin yang sama seperti klik di tabel |
 | Koin trending | `GET /api/v3/search/trending` | Publik, tanpa kunci |
 | Pool Solana trending | `GET /api/v3/onchain/networks/solana/trending_pools` | Publik, tanpa kunci — **tanpa parameter `include`**: `include` di endpoint onchain CoinGecko mengembalikan 401 tanpa kunci (diverifikasi 3 Des 2026). Nama DEX dipetakan dari id di `relationships.dex` |
 | Token baru di Solana | `GET /api/v3/onchain/networks/solana/new_pools` | Publik, tanpa kunci — sama, tanpa parameter `include` (401 bila dipakai tanpa kunci) |
@@ -52,9 +53,14 @@ dari kode klien. `config.js` menyediakan placeholder kosong
 
 Paket Demo gratis CoinGecko dibatasi sekitar 5–15 panggilan/menit. Aplikasi
 ini memuat 5 panggilan CoinGecko + 2 panggilan GeckoTerminal saat dibuka,
-dijeda bertahap (~0,6 detik) supaya tidak menabrak batas. Kalau batas
-tertabrak (misalnya IP bersama sudah padat), bagian yang gagal menampilkan
-pesan jujur "CoinGecko membatasi permintaan…" dan bisa dimuat ulang manual.
+dijeda bertahap (~0,6 detik) supaya tidak menabrak batas. Pencarian token
+tidak menambah panggilan kalau koinnya ada di 250 koin teratas yang sudah
+dimuat; pencarian ke CoinGecko (`/search`) hanya terjadi kalau tidak ketemu
+di cache, satu panggilan per kata kunci, dengan debounce dan cache hasil.
+Detail token yang dibuka dari pencarian memakai panggilan yang sama seperti
+klik di tabel (`/coins/{id}` + `/market_chart`). Kalau batas tertabrak
+(misalnya IP bersama sudah padat), bagian yang gagal menampilkan pesan jujur
+"CoinGecko membatasi permintaan…" dan bisa dimuat ulang manual.
 Kunci Analyst saat deploy menaikkan batas ini secara signifikan.
 
 ## Atribusi
