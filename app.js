@@ -441,16 +441,32 @@ $("#modalClose").addEventListener("click", closeModal);
 $("#modal").addEventListener("click", (e) => { if (e.target === $("#modal")) closeModal(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
 
+/* Grafik 7 hari dari data sparkline yang sudah dimuat (tanpa panggilan API).
+ * Modal detail butuh grafik 7 hari; market_chart adalah panggilan CoinGecko
+ * ke-6/7 tepat setelah halaman dimuat — sering kena 429 sehingga grafik
+ * kosong ("Data grafik belum cukup"). Untuk 250 koin teratas, harga 7 hari
+ * sudah ada di marketsCache (sparkline_in_7d), jadi pakai itu dulu.
+ * drawChart hanya memakai harga (p[1]), jadi stempel waktu disintesis. */
+function cachedSparkPoints(id) {
+  const c = marketsCache.find((x) => x.id === id);
+  const prices = c && c.sparkline_in_7d && c.sparkline_in_7d.price;
+  if (!prices || prices.length < 2) return [];
+  const vals = prices.filter((v) => typeof v === "number" && isFinite(v));
+  if (vals.length < 2) return [];
+  return vals.map((v, i) => [i, v]);
+}
+
 async function showMarketCoin(id) {
   openModal();
   $("#modalBody").innerHTML = `<p class="loading">Memuat detail…</p>`;
   try {
+    const sparkPts = cachedSparkPoints(id);
     const [coin, chart] = await Promise.all([
       fetchJSON(CG_BASE() + "/coins/" + encodeURIComponent(id) + "?localization=false&tickers=false&market_data=true&community_data=false&developer_data=false&sparkline=false", CG_HEADERS()),
-      fetchJSON(CG_BASE() + "/coins/" + encodeURIComponent(id) + "/market_chart?vs_currency=usd&days=7", CG_HEADERS()).catch(() => null),
+      sparkPts.length >= 2 ? Promise.resolve(null) : fetchJSON(CG_BASE() + "/coins/" + encodeURIComponent(id) + "/market_chart?vs_currency=usd&days=7", CG_HEADERS()).catch(() => null),
     ]);
     const md = coin.market_data;
-    const pts = chart && chart.prices ? chart.prices : [];
+    const pts = sparkPts.length >= 2 ? sparkPts : (chart && chart.prices ? chart.prices : []);
     $("#modalBody").innerHTML = `
       <div class="modal-head">
         <img src="${esc(coin.image.large || coin.image.small)}" alt="">
@@ -493,15 +509,22 @@ async function showOnchainToken(address, fallbackName) {
       pools = [...pj.data].sort((a, b) => parseFloat(b.attributes.volume_usd?.h24 || 0) - parseFloat(a.attributes.volume_usd?.h24 || 0)).slice(0, 5);
       var poolMaps = dexMaps(pj.included);
     } catch (e) { pools = []; }
-    // Grafik: pakai market_chart kalau token ini terdaftar di CoinGecko,
+    // Grafik: pakai sparkline yang sudah dimuat dulu (tanpa panggilan API),
+    // lalu market_chart kalau token ini terdaftar di CoinGecko,
     // kalau tidak pakai OHLCV harian dari pool terbesarnya.
     let pts = [], chartNote = "";
     if (t.coingecko_coin_id) {
-      try {
-        const ch = await fetchJSON(CG_BASE() + "/coins/" + encodeURIComponent(t.coingecko_coin_id) + "/market_chart?vs_currency=usd&days=7", CG_HEADERS());
-        pts = ch.prices || [];
+      const sparkPts = cachedSparkPoints(t.coingecko_coin_id);
+      if (sparkPts.length >= 2) {
+        pts = sparkPts;
         chartNote = "Grafik harga 7 hari terakhir (USD) — CoinGecko";
-      } catch (e) { /* jatuh ke OHLCV di bawah */ }
+      } else {
+        try {
+          const ch = await fetchJSON(CG_BASE() + "/coins/" + encodeURIComponent(t.coingecko_coin_id) + "/market_chart?vs_currency=usd&days=7", CG_HEADERS());
+          pts = ch.prices || [];
+          chartNote = "Grafik harga 7 hari terakhir (USD) — CoinGecko";
+        } catch (e) { /* jatuh ke OHLCV di bawah */ }
+      }
     }
     if (!pts.length && pools.length) {
       try {

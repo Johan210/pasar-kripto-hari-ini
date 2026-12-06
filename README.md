@@ -58,7 +58,10 @@ tidak menambah panggilan kalau koinnya ada di 250 koin teratas yang sudah
 dimuat; pencarian ke CoinGecko (`/search`) hanya terjadi kalau tidak ketemu
 di cache, satu panggilan per kata kunci, dengan debounce dan cache hasil.
 Detail token yang dibuka dari pencarian memakai panggilan yang sama seperti
-klik di tabel (`/coins/{id}` + `/market_chart`). Kalau batas tertabrak
+klik di tabel (`/coins/{id}` + `/market_chart`). Grafik 7 hari di detail
+tidak menambah panggilan untuk 250 koin teratas: harga 7 hari sudah ikut
+dimuat bersama `/coins/markets` (sparkline) dan dipakai langsung; hanya
+koin di luar 250 teratas yang memanggil `/market_chart`. Kalau batas tertabrak
 (misalnya IP bersama sudah padat — umum di jaringan HP), tiap panggilan
 yang kena 429 dicoba ulang 2x (jeda 4 lalu 8 detik), dan data terakhir yang
 berhasil dimuat disimpan di localStorage lalu ditampilkan sebagai pengganti
