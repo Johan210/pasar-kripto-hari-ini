@@ -52,14 +52,64 @@ function jakartaTime(d = new Date()) {
   return d.toLocaleString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", second: "2-digit" }) + " WIB";
 }
 
+/* ---------- cache data terakhir (localStorage) + retry saat 429 ---------- */
+/* Paket Demo CoinGecko dibatasi 5–15 panggilan/menit, dan IP HP (CGNAT)
+ * dipakai bersama banyak pengguna lain — jadi 429 bisa kena walau baru
+ * membuka sekali. Dua pertahanan: (1) tiap 429 dicoba ulang 2x dengan
+ * jeda 4 lalu 8 detik; (2) data terakhir yang berhasil dimuat disimpan
+ * di localStorage, dan dipakai sebagai pengganti saat semua percobaan
+ * gagal — jadi halaman tetap menampilkan data, bukan kosong. Setelah
+ * satu 429, panggilan lain tidak menembak jaringan selama 1 menit
+ * (langsung pakai cache) supaya kuota tidak makin habis. */
+const PKHI_CACHE_PREFIX = "pkhi:cache:";
+let servedStale = false;
+let rateLimitedUntil = 0;
+function cacheGet(url) {
+  try {
+    const raw = localStorage.getItem(PKHI_CACHE_PREFIX + url);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch (e) { return null; }
+}
+function cachePut(url, data) {
+  try { localStorage.setItem(PKHI_CACHE_PREFIX + url, JSON.stringify({ t: Date.now(), data })); } catch (e) { /* penyimpanan penuh / mode privat: abaikan */ }
+}
+
 async function fetchJSON(url, headers = {}) {
-  const res = await fetch(url, { headers });
-  if (!res.ok) {
-    const err = new Error("HTTP " + res.status);
-    err.status = res.status;
+  const isCG = url.startsWith(CG_BASE()); // jendela 429 hanya untuk CoinGecko, bukan GeckoTerminal
+  if (isCG && Date.now() < rateLimitedUntil) {
+    const cached = cacheGet(url);
+    if (cached && cached.data !== undefined) { servedStale = true; return cached.data; }
+    const err = new Error("HTTP 429");
+    err.status = 429;
     throw err;
   }
-  return res.json();
+  let lastErr = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) await sleep(4000 * attempt); // jeda 4 dtk, lalu 8 dtk
+    try {
+      const res = await fetch(url, { headers });
+      if (!res.ok) {
+        const err = new Error("HTTP " + res.status);
+        err.status = res.status;
+        throw err;
+      }
+      const data = await res.json();
+      if (isCG) rateLimitedUntil = 0; // kuota pulih — endpoint berikut boleh menembak lagi
+      cachePut(url, data);
+      return data;
+    } catch (e) {
+      lastErr = e;
+      if (!e || e.status !== 429) break; // hanya 429 yang dicoba ulang
+      if (isCG) rateLimitedUntil = Date.now() + 60000;
+    }
+  }
+  const cached = cacheGet(url);
+  if (cached && cached.data !== undefined) {
+    servedStale = true;
+    return cached.data;
+  }
+  throw lastErr;
 }
 function rateLimitMessage(err) {
   if (err && err.status === 429) return "CoinGecko membatasi permintaan (terlalu sering). Tunggu sebentar lalu tekan Muat Ulang.";
@@ -507,6 +557,7 @@ function showGlobalError(msg) {
  * GeckoTerminal (host berbeda) boleh jalan paralel. */
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function loadAll() {
+  servedStale = false;
   $("#globalError").classList.add("hidden");
   const btn = $("#refreshBtn");
   btn.disabled = true; btn.textContent = "Memuat…";
@@ -521,6 +572,9 @@ async function loadAll() {
   await loadSolNew();
   loadSolBiggest(); // GeckoTerminal, host berbeda — paralel, tanpa jeda
   $("#updatedAt").textContent = "Terakhir diperbarui " + jakartaTime();
+  if (servedStale && $("#globalError").classList.contains("hidden")) {
+    showGlobalError("Menampilkan data terakhir yang tersimpan — CoinGecko sedang membatasi permintaan. Tunggu sebentar lalu tekan Muat Ulang.");
+  }
   btn.disabled = false; btn.textContent = "Muat Ulang";
 }
 $("#refreshBtn").addEventListener("click", loadAll);

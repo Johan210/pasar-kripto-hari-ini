@@ -59,8 +59,10 @@ dimuat; pencarian ke CoinGecko (`/search`) hanya terjadi kalau tidak ketemu
 di cache, satu panggilan per kata kunci, dengan debounce dan cache hasil.
 Detail token yang dibuka dari pencarian memakai panggilan yang sama seperti
 klik di tabel (`/coins/{id}` + `/market_chart`). Kalau batas tertabrak
-(misalnya IP bersama sudah padat), bagian yang gagal menampilkan pesan jujur
-"CoinGecko membatasi permintaan…" dan bisa dimuat ulang manual.
+(misalnya IP bersama sudah padat — umum di jaringan HP), tiap panggilan
+yang kena 429 dicoba ulang 2x (jeda 4 lalu 8 detik), dan data terakhir yang
+berhasil dimuat disimpan di localStorage lalu ditampilkan sebagai pengganti
+dengan catatan "data terakhir yang tersimpan", supaya halaman tidak kosong.
 Kunci Analyst saat deploy menaikkan batas ini secara signifikan.
 
 ## Atribusi
