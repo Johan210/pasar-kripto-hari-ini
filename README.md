@@ -21,6 +21,13 @@ python3 -m http.server 8000
 
 Tidak perlu build step, tidak perlu kunci API untuk development.
 
+Salin `.env.example` ke `.env` bila deploy memakai kunci API (opsional,
+hanya lewat proxy server-side — lihat bagian "Kunci API (saat deploy)").
+
+Proyek ini dibangun baru selama hackathon (3–8 Des 2026) untuk track
+Analytics, Data & Media. Video demo (1:21) yang memperlihatkan seluruh
+bagian aplikasi: https://youtu.be/oVcEHOYdadk
+
 ## How CoinGecko API is used
 
 Semua angka di aplikasi ini datang dari CoinGecko API (dan GeckoTerminal
